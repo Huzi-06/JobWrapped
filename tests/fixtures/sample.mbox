@@ -1,0 +1,29 @@
+From jobs@northstar.example Tue Jan 07 10:00:00 2025
+From: Northstar Labs <jobs@northstar.example>
+To: applicant@example.com
+Date: Tue, 7 Jan 2025 10:00:00 +0000
+Subject: Application received for Software Engineer
+Message-ID: <northstar-1@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Thank you for applying to Northstar Labs for the Software Engineer position. Requisition ID: ENG-1234.
+
+From jobs@northstar.example Fri Jan 10 10:00:00 2025
+From: Northstar Labs <jobs@northstar.example>
+To: applicant@example.com
+Date: Fri, 10 Jan 2025 10:00:00 +0000
+Subject: Interview invitation for Software Engineer
+Message-ID: <northstar-2@example.com>
+Content-Type: text/plain; charset=utf-8
+
+We would like to schedule an interview for the Software Engineer role. Requisition ID: ENG-1234.
+
+From jobs@northstar.example Mon Jan 20 10:00:00 2025
+From: Northstar Labs <jobs@northstar.example>
+To: applicant@example.com
+Date: Mon, 20 Jan 2025 10:00:00 +0000
+Subject: Application update for Software Engineer
+Message-ID: <northstar-3@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Unfortunately, we will not be moving forward with your application for the Software Engineer position. Requisition ID: ENG-1234.

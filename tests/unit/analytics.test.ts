@@ -116,4 +116,16 @@ describe('analytics', () => {
     expect(stats.medianResponseMs).toBe(2 * 86_400_000)
     expect(stats.longestResponse?.durationMs).toBe(2 * 86_400_000)
   })
+
+  it('includes a response-only application without inventing a submission or response duration', () => {
+    const stats = calculateStatistics([makeApplication('offer-only', 'Orbit', undefined, [
+      makeEvent('offer', 'offer', '2025-01-07T12:00:00Z'),
+    ])], options)
+    expect(stats.applications).toBe(1)
+    expect(stats.offers).toBe(1)
+    expect(stats.noDetectedFollowupEligible).toBe(0)
+    expect(stats.averageResponseMs).toBeUndefined()
+    expect(stats.fastestRejection).toBeUndefined()
+    expect(stats.topMonth).toBeUndefined()
+  })
 })

@@ -74,6 +74,7 @@ function uniqueEvents(application: JobApplication): RecruitmentEvent[] {
 function applicationStart(application: JobApplication, events: RecruitmentEvent[]): Date | undefined {
   return validDate(application.submittedAt)
     ?? validDate(events.find(event => event.type === 'application_confirmation')?.timestamp)
+    ?? validDate(events[0]?.timestamp)
 }
 
 export function formatDuration(durationMs: number): string {
@@ -103,7 +104,7 @@ export function calculateStatistics(applications: JobApplication[], options: Ana
   const rejectionTimes: TimedApplication[] = []
   const responseTimes: TimedApplication[] = []
   const rejectedDates: string[] = []
-  const selected: { application: JobApplication; events: RecruitmentEvent[]; started: Date; companyKey: string }[] = []
+  const selected: { application: JobApplication; events: RecruitmentEvent[]; started: Date; companyKey: string; hasSubmissionBaseline: boolean }[] = []
   let rejections = 0, interviews = 0, assessments = 0, offers = 0, acceptedOffers = 0
   let noDetectedFollowup = 0, noDetectedFollowupEligible = 0, weekendApplications = 0
   let lateNightConfirmations = 0, latestLateNightMinutes = -1, ongoingProcesses = 0, followupCount = 0
@@ -118,19 +119,22 @@ export function calculateStatistics(applications: JobApplication[], options: Ana
     const localDate = dateKey(started, timezone)
     if (localDate < start || localDate > end) continue
     const companyKey = (application.normalizedCompany || application.company).trim().toLowerCase()
-    selected.push({ application, events, started, companyKey })
+    const hasSubmissionBaseline = Boolean(validDate(application.submittedAt) || events.some(event => event.type === 'application_confirmation'))
+    selected.push({ application, events, started, companyKey, hasSubmissionBaseline })
     add(companyCounts, companyKey)
     const labels = companyLabels.get(companyKey) ?? new Map<string, number>()
     add(labels, application.company.trim())
     companyLabels.set(companyKey, labels)
     if (application.jobTitle?.trim()) add(titleCounts, application.jobTitle.trim())
-    add(monthCounts, localDate.slice(0, 7))
-    add(dayCounts, localDate)
-    const startParts = parts(started, timezone)
-    add(weekdayCounts, startParts.weekday)
-    const hour = Number(startParts.hour)
-    hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1)
-    if (startParts.weekday === 'Saturday' || startParts.weekday === 'Sunday') weekendApplications++
+    if (hasSubmissionBaseline) {
+      add(monthCounts, localDate.slice(0, 7))
+      add(dayCounts, localDate)
+      const startParts = parts(started, timezone)
+      add(weekdayCounts, startParts.weekday)
+      const hour = Number(startParts.hour)
+      hourCounts.set(hour, (hourCounts.get(hour) ?? 0) + 1)
+      if (startParts.weekday === 'Saturday' || startParts.weekday === 'Sunday') weekendApplications++
+    }
 
     const confirmation = events.find(event => event.type === 'application_confirmation')
     if (confirmation) {
@@ -144,7 +148,7 @@ export function calculateStatistics(applications: JobApplication[], options: Ana
 
     const followups = events.filter(event => followupTypes.has(event.type))
     if (followups.length) followupCount++
-    if (started.getTime() <= asOf.getTime() - waitingPeriodDays * DAY) {
+    if (hasSubmissionBaseline && started.getTime() <= asOf.getTime() - waitingPeriodDays * DAY) {
       noDetectedFollowupEligible++
       if (!followups.length) noDetectedFollowup++
     }
@@ -160,11 +164,11 @@ export function calculateStatistics(applications: JobApplication[], options: Ana
     if (hasAcceptance) acceptedOffers++
     if (followups.length && !events.some(event => terminalTypes.has(event.type))) ongoingProcesses++
 
-    const firstResponse = followups.find(event => new Date(event.timestamp).getTime() >= started.getTime())
+    const firstResponse = hasSubmissionBaseline && followups.find(event => new Date(event.timestamp).getTime() >= started.getTime())
     if (firstResponse) responseTimes.push({ applicationId: application.id, company: application.company, durationMs: new Date(firstResponse.timestamp).getTime() - started.getTime() })
     const rejection = events.find(event => event.type === 'rejection' && new Date(event.timestamp).getTime() >= started.getTime())
     if (rejection) {
-      rejectionTimes.push({ applicationId: application.id, company: application.company, durationMs: new Date(rejection.timestamp).getTime() - started.getTime() })
+      if (hasSubmissionBaseline) rejectionTimes.push({ applicationId: application.id, company: application.company, durationMs: new Date(rejection.timestamp).getTime() - started.getTime() })
       rejectedDates.push(dateKey(new Date(rejection.timestamp), timezone))
       for (const [needle, label] of phrases) {
         if (rejection.evidence.some(item => item.toLowerCase().includes(needle))) add(phraseCounts, label)
@@ -207,7 +211,7 @@ export function calculateStatistics(applications: JobApplication[], options: Ana
     .sort((a, b) => a - b)[0]
   const rejectionsBeforeFirstOffer = firstOffer === undefined ? 0 : selected.filter(({ events }) =>
     events.some(event => event.type === 'rejection' && new Date(event.timestamp).getTime() < firstOffer)).length
-  const applicationsAfterRejection = firstRejection === undefined ? 0 : selected.filter(({ started }) => started.getTime() > firstRejection).length
+  const applicationsAfterRejection = firstRejection === undefined ? 0 : selected.filter(({ started, hasSubmissionBaseline }) => hasSubmissionBaseline && started.getTime() > firstRejection).length
   const activeDays = [...dayCounts.keys()].sort()
   let longestActivityStreak = 0, streak = 0, previousDay: number | undefined
   for (const day of activeDays) {
